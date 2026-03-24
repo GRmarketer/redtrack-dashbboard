@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RedTrack Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0a0b0f; --surface:#111318; --surface2:#181b22;
+    --border:#1e2230; --accent:#00e5ff; --green:#00e676;
+    --red:#ff1744; --yellow:#ffd600; --purple:#7c3aed;
+    --text:#e8eaf0; --muted:#5a6070;
+    --mono:'Space Mono',monospace; --sans:'Syne',sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;overflow-x:hidden;}
+  body::before{content:'';position:fixed;inset:0;z-index:0;
+    background-image:linear-gradient(rgba(0,229,255,.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,229,255,.03) 1px,transparent 1px);
+    background-size:40px 40px;pointer-events:none;}
+  .shell{position:relative;z-index:1;display:flex;flex-direction:column;min-height:100vh;}
+
+  /* TOPBAR */
+  .topbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
+    padding:14px 28px;border-bottom:1px solid var(--border);
+    background:rgba(10,11,15,.9);backdrop-filter:blur(12px);
+    position:sticky;top:0;z-index:100;}
+  .logo{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;
+    color:var(--accent);letter-spacing:.12em;text-transform:uppercase;}
+  .logo-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);
+    box-shadow:0 0 10px var(--accent);animation:blink 2s infinite;}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+  .controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  input,select,.btn{
+    background:var(--surface2);border:1px solid var(--border);
+    color:var(--text);font-family:var(--mono);font-size:11px;
+    padding:8px 12px;border-radius:4px;outline:none;cursor:pointer;transition:.15s;}
+  input{cursor:text;}
+  input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(0,229,255,.1);}
+  input::placeholder{color:var(--muted);}
+  #workerUrl{width:310px;}
+  #apiKey{width:220px;}
+  .btn-go{background:var(--accent);color:#000;font-weight:700;border-color:var(--accent);letter-spacing:.05em;}
+  .btn-go:hover{background:#00bcd4;}
+  .btn-go:disabled{opacity:.35;cursor:not-allowed;}
+
+  .badge{display:flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10px;
+    padding:4px 10px;border-radius:20px;border:1px solid;}
+  .badge-idle{color:var(--muted);border-color:var(--border);}
+  .badge-ok{color:var(--green);border-color:rgba(0,230,118,.3);background:rgba(0,230,118,.05);}
+  .badge-err{color:var(--red);border-color:rgba(255,23,68,.3);background:rgba(255,23,68,.05);}
+  .badge-load{color:var(--accent);border-color:rgba(0,229,255,.3);background:rgba(0,229,255,.05);}
+
+  /* MAIN */
+  .main{padding:24px 28px;flex:1;}
+  .section-label{font-size:10px;font-family:var(--mono);color:var(--muted);letter-spacing:.15em;
+    text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;gap:8px;}
+  .section-label::after{content:'';flex:1;height:1px;background:var(--border);}
+
+  /* STATE BOXES */
+  .state{display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:70px 20px;gap:14px;text-align:center;}
+  .state-icon{font-size:40px;opacity:.25;}
+  .state-msg{font-family:var(--mono);font-size:12px;color:var(--muted);line-height:1.8;}
+  .state-hint{font-family:var(--mono);font-size:10px;color:var(--muted);
+    background:var(--surface);border:1px solid var(--border);
+    padding:14px 18px;border-radius:4px;text-align:left;max-width:520px;line-height:2.2;}
+  .state-hint b{color:var(--accent);}
+  .spinner{width:26px;height:26px;border:2px solid var(--border);border-top-color:var(--accent);
+    border-radius:50%;animation:spin .7s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* KPI GRID */
+  .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:28px;}
+  .kpi{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:16px 18px;
+    position:relative;overflow:hidden;transition:.2s;}
+  .kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--kpi-color,var(--accent));opacity:.7;}
+  .kpi:hover{border-color:rgba(0,229,255,.18);transform:translateY(-1px);}
+  .kpi-lbl{font-size:9px;font-family:var(--mono);color:var(--muted);letter-spacing:.12em;text-transform:uppercase;margin-bottom:7px;}
+  .kpi-val{font-size:24px;font-weight:800;line-height:1;color:var(--kpi-color,var(--text));}
+  .kpi-sub{font-size:10px;color:var(--muted);margin-top:5px;font-family:var(--mono);}
+
+  /* CHARTS */
+  .charts-row{display:grid;grid-template-columns:1.3fr 1fr;gap:14px;margin-bottom:28px;}
+  @media(max-width:860px){.charts-row{grid-template-columns:1fr;}}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:18px;}
+  .card-title{font-size:12px;font-weight:700;margin-bottom:14px;}
+  canvas{width:100%!important;}
+
+  /* FUNNEL */
+  .funnel{display:flex;flex-direction:column;gap:9px;}
+  .funnel-row{display:flex;align-items:center;gap:10px;}
+  .funnel-lbl{font-family:var(--mono);font-size:10px;color:var(--muted);width:90px;text-align:right;white-space:nowrap;}
+  .funnel-track{flex:1;height:30px;background:var(--surface2);border-radius:3px;overflow:hidden;}
+  .funnel-fill{height:100%;border-radius:3px;display:flex;align-items:center;
+    padding:0 9px;font-family:var(--mono);font-size:10px;font-weight:700;color:#000;
+    transition:width 1.2s cubic-bezier(.4,0,.2,1);white-space:nowrap;}
+  .funnel-pct{font-family:var(--mono);font-size:10px;color:var(--muted);width:42px;text-align:right;}
+
+  /* BREAKDOWN */
+  .breakdown-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin-bottom:28px;}
+  .bk-card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:14px;}
+  .bk-head{font-size:11px;font-weight:700;display:flex;align-items:center;gap:6px;margin-bottom:10px;}
+  .bk-dot{width:6px;height:6px;border-radius:50%;}
+  .bk-row{display:flex;justify-content:space-between;margin-bottom:4px;}
+  .bk-key{font-family:var(--mono);font-size:9px;color:var(--muted);}
+  .bk-val{font-family:var(--mono);font-size:11px;font-weight:700;}
+
+  /* GEO */
+  .geo-wrap{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px;}
+  .geo{background:var(--surface);border:1px solid var(--border);border-radius:5px;
+    padding:9px 13px;display:flex;align-items:center;gap:9px;}
+  .geo-flag{font-size:18px;}
+  .geo-name{font-size:11px;font-weight:700;}
+  .geo-conv{font-family:var(--mono);font-size:11px;color:var(--accent);}
+  .geo-roas{font-family:var(--mono);font-size:9px;color:var(--muted);}
+
+  /* TABLE */
+  .tbl-wrap{background:var(--surface);border:1px solid var(--border);border-radius:6px;overflow:hidden;margin-bottom:28px;}
+  .tbl-bar{display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:8px;}
+  .tbl-bar-title{font-size:12px;font-weight:700;}
+  .tbl-actions{display:flex;gap:8px;align-items:center;}
+  .search-in{background:var(--surface2);border:1px solid var(--border);color:var(--text);
+    font-family:var(--mono);font-size:11px;padding:6px 11px;border-radius:4px;outline:none;width:170px;transition:.15s;}
+  .search-in:focus{border-color:var(--accent);}
+  .search-in::placeholder{color:var(--muted);}
+  .overflow-x{overflow-x:auto;}
+  table{width:100%;border-collapse:collapse;font-size:11px;}
+  thead th{background:var(--surface2);padding:9px 13px;font-family:var(--mono);font-size:9px;
+    letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:left;
+    border-bottom:1px solid var(--border);cursor:pointer;white-space:nowrap;user-select:none;}
+  thead th:hover{color:var(--accent);}
+  thead th.asc::after{content:' ↑';color:var(--accent);}
+  thead th.desc::after{content:' ↓';color:var(--accent);}
+  tbody tr{border-bottom:1px solid var(--border);transition:.1s;}
+  tbody tr:last-child{border-bottom:none;}
+  tbody tr:hover{background:rgba(255,255,255,.022);}
+  td{padding:10px 13px;white-space:nowrap;}
+
+  .pill{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:9px;
+    padding:3px 8px;border-radius:20px;border:1px solid;}
+  .pill-on{color:var(--green);border-color:rgba(0,230,118,.3);background:rgba(0,230,118,.07);}
+  .pill-pause{color:var(--yellow);border-color:rgba(255,214,0,.3);background:rgba(255,214,0,.07);}
+  .pill-off{color:var(--muted);border-color:var(--border);}
+  .ch-tag{font-size:9px;font-family:var(--mono);padding:2px 6px;border-radius:3px;
+    background:var(--surface2);border:1px solid var(--border);color:var(--muted);}
+  .g{color:var(--green);font-weight:700;}
+  .r{color:var(--red);}
+  .y{color:var(--yellow);}
+
+  ::-webkit-scrollbar{width:5px;height:5px;}
+  ::-webkit-scrollbar-track{background:var(--bg);}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo"><div class="logo-dot"></div>RedTrack · Dashboard</div>
+  <div class="controls">
+    <input id="workerUrl" type="text" placeholder="URL do Cloudflare Worker…">
+    <input id="apiKey"    type="password" placeholder="API Key RedTrack…">
+    <select id="period">
+      <option value="today">Hoje</option>
+      <option value="yesterday">Ontem</option>
+      <option value="last7" selected>Últimos 7 dias</option>
+      <option value="last30">Últimos 30 dias</option>
+      <option value="this_month">Este mês</option>
+      <option value="last_month">Mês passado</option>
+    </select>
+    <button class="btn btn-go" id="btnLoad" onclick="load()">▶ Carregar</button>
+  </div>
+  <div class="badge badge-idle" id="badge"><span>●</span><span id="badgeMsg">Aguardando</span></div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- EMPTY -->
+  <div class="state" id="stEmpty">
+    <div class="state-icon">⬡</div>
+    <div class="state-msg">Cole a URL do seu Cloudflare Worker e a API Key do RedTrack para começar.</div>
+    <div class="state-hint">
+      <b>URL do Worker</b> — formato:<br>
+      https://redtrack-proxy.SEU-USUARIO.workers.dev<br><br>
+      <b>API Key RedTrack</b> — onde encontrar:<br>
+      RedTrack → Configurações → Acesso à API → Copiar chave<br><br>
+      <b>Dica:</b> salve este arquivo com os campos preenchidos para não precisar digitar sempre.
+    </div>
+  </div>
+
+  <!-- LOADING -->
+  <div class="state" id="stLoad" style="display:none">
+    <div class="spinner"></div>
+    <div class="state-msg">Buscando dados via Cloudflare Worker…</div>
+  </div>
+
+  <!-- ERROR -->
+  <div class="state" id="stErr" style="display:none">
+    <div class="state-icon">⚠</div>
+    <div class="state-msg" id="errMsg">Erro.</div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dash" style="display:none">
+    <div class="section-label">Visão Geral</div>
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <div class="charts-row">
+      <div class="card">
+        <div class="card-title">Top Campanhas — Cliques &amp; Conversões</div>
+        <canvas id="chartBar" height="170"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">Funil de Tráfego</div>
+        <div class="funnel" id="funnel"></div>
+      </div>
+    </div>
+
+    <div class="section-label">Por Canal de Tráfego</div>
+    <div class="breakdown-grid" id="bkGrid"></div>
+
+    <div class="section-label">Top Países</div>
+    <div class="geo-wrap" id="geoWrap"></div>
+
+    <div class="section-label">Todas as Campanhas</div>
+    <div class="tbl-wrap">
+      <div class="tbl-bar">
+        <div class="tbl-bar-title" id="tblTitle">—</div>
+        <div class="tbl-actions">
+          <input class="search-in" id="srch" placeholder="Buscar campanha…" oninput="filter()">
+          <button class="btn" onclick="exportCsv()">↓ CSV</button>
+        </div>
+      </div>
+      <div class="overflow-x">
+        <table><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const pad = n => String(n).padStart(2,'0');
+const fmt = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const $ = id => document.getElementById(id);
+
+function dates(p) {
+  const t = new Date(); t.setHours(0,0,0,0);
+  const d = n => new Date(t - n*864e5);
+  return ({
+    today:      {f:fmt(t),        to:fmt(t)},
+    yesterday:  {f:fmt(d(1)),     to:fmt(d(1))},
+    last7:      {f:fmt(d(6)),     to:fmt(t)},
+    last30:     {f:fmt(d(29)),    to:fmt(t)},
+    this_month: {f:`${t.getFullYear()}-${pad(t.getMonth()+1)}-01`, to:fmt(t)},
+    last_month: (() => { const f=new Date(t.getFullYear(),t.getMonth()-1,1),l=new Date(t.getFullYear(),t.getMonth(),0); return {f:fmt(f),to:fmt(l)}; })()
+  })[p] || {f:fmt(d(6)),to:fmt(t)};
+}
+
+function n(v){ return parseFloat(v)||0; }
+function fmtN(v){ return Math.round(v).toLocaleString('pt-BR'); }
+function fmtC(v){ return 'US$ '+v.toFixed(2); }
+function fmtP(v){ return v.toFixed(2)+'%'; }
+
+let rows=[], sortK=null, sortD=-1, chartInst=null;
+
+function show(s){
+  ['stEmpty','stLoad','stErr','dash'].forEach(id=>$(id).style.display='none');
+  $(s).style.display = s==='dash'?'block':'flex';
+}
+function badge(type,msg){
+  $('badge').className='badge badge-'+type;
+  $('badgeMsg').textContent=msg;
+}
+
+// ── LOAD ──────────────────────────────────────────────
+async function load() {
+  const workerUrl = $('workerUrl').value.trim().replace(/\/$/,'');
+  const key       = $('apiKey').value.trim();
+
+  if (!workerUrl) { alert('Cole a URL do seu Cloudflare Worker.'); return; }
+  if (!key)       { alert('Cole sua API Key do RedTrack.'); return; }
+
+  const {f, to} = dates($('period').value);
+  show('stLoad'); badge('load','Carregando…'); $('btnLoad').disabled=true;
+
+  try {
+    const url = `${workerUrl}?api_key=${encodeURIComponent(key)}&date_from=${f}&date_to=${to}`;
+    const res = await fetch(url);
+    if (!res.ok) {
+      const txt = await res.text();
+      throw new Error(`HTTP ${res.status} — ${txt.slice(0,100)}`);
+    }
+    const data = await res.json();
+    rows = Array.isArray(data) ? data
+         : Array.isArray(data?.data) ? data.data
+         : Array.isArray(data?.campaigns) ? data.campaigns
+         : [];
+
+    if (!rows.length) throw new Error('Nenhuma campanha encontrada para este período.');
+
+    badge('ok', `${rows.length} campanhas · ${f} → ${to}`);
+    render(rows);
+    show('dash');
+  } catch(e) {
+    $('errMsg').innerHTML = `<b>${e.message}</b><br><br>
+      Verifique:<br>
+      • A URL do Worker está correta e o Worker está <b>deployado</b><br>
+      • A API Key do RedTrack está correta<br>
+      • Abra o Worker no browser diretamente para testar`;
+    show('stErr'); badge('err','Falha');
+  } finally { $('btnLoad').disabled=false; }
+}
+
+// ── RENDER ────────────────────────────────────────────
+function render(data) {
+  renderKPIs(data); renderFunnel(data); renderBar(data);
+  renderBreakdown(data); renderGeo(data); renderTable(data);
+}
+
+function renderKPIs(data) {
+  const S = k => data.reduce((a,r)=>a+n(r[k]),0);
+  const imp=S('impressions'),cl=S('clicks'),cv=S('conversions');
+  const cost=S('cost'),rev=S('revenue'),pft=rev-cost;
+  const roas=cost>0?rev/cost:0, roi=cost>0?(pft/cost)*100:0;
+  const ctr=imp>0?(cl/imp)*100:0, cr=cl>0?(cv/cl)*100:0;
+  const cpa=cv>0?cost/cv:0, cpc=cl>0?cost/cl:0;
+
+  const kpis=[
+    {l:'Investimento',v:fmtC(cost),  s:'custo total',            c:'#7c3aed'},
+    {l:'Receita',     v:fmtC(rev),   s:'revenue total',           c:'#00e5ff'},
+    {l:'Lucro',       v:fmtC(pft),   s:'receita − custo',         c:pft>=0?'#00e676':'#ff1744'},
+    {l:'ROAS',        v:roas.toFixed(2)+'x', s:'retorno s/ gasto',c:roas>=2?'#00e676':roas>=1?'#ffd600':'#ff1744'},
+    {l:'ROI',         v:fmtP(roi),   s:'retorno s/ investimento', c:roi>=0?'#00e676':'#ff1744'},
+    {l:'Cliques',     v:fmtN(cl),    s:'total de cliques',        c:'#00e5ff'},
+    {l:'Conversões',  v:fmtN(cv),    s:'eventos convertidos',     c:'#00e676'},
+    {l:'CTR',         v:fmtP(ctr),   s:'cliques / impressões',    c:'#ffd600'},
+    {l:'CR',          v:fmtP(cr),    s:'conversões / cliques',    c:'#00e676'},
+    {l:'CPA',         v:fmtC(cpa),   s:'custo / conversão',       c:'#ff9800'},
+    {l:'CPC',         v:fmtC(cpc),   s:'custo / clique',          c:'#7c3aed'},
+    {l:'Impressões',  v:fmtN(imp),   s:'total impressões',        c:'#3a3f52'},
+  ];
+  $('kpiGrid').innerHTML = kpis.map(k=>`
+    <div class="kpi" style="--kpi-color:${k.c}">
+      <div class="kpi-lbl">${k.l}</div>
+      <div class="kpi-val">${k.v}</div>
+      <div class="kpi-sub">${k.s}</div>
+    </div>`).join('');
+}
+
+function renderFunnel(data) {
+  const S=k=>data.reduce((a,r)=>a+n(r[k]),0);
+  const steps=[
+    {l:'Impressões',  v:S('impressions'),                      c:'#7c3aed'},
+    {l:'Cliques',     v:S('clicks'),                           c:'#00e5ff'},
+    {l:'LP Views',    v:S('lp_views')||S('lpViews'),           c:'#00bcd4'},
+    {l:'LP Clicks',   v:S('lp_clicks')||S('lpClicks'),         c:'#ffd600'},
+    {l:'Conversões',  v:S('conversions'),                      c:'#00e676'},
+  ].filter(s=>s.v>0);
+
+  const max=steps[0]?.v||1;
+  const fmtV=v=>v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(1)+'K':Math.round(v);
+
+  $('funnel').innerHTML = steps.map((s,i)=>{
+    const w=(s.v/max)*100;
+    const ratio=i>0&&steps[i-1].v>0?((s.v/steps[i-1].v)*100).toFixed(1)+'%':'—';
+    return `<div class="funnel-row">
+      <div class="funnel-lbl">${s.l}</div>
+      <div class="funnel-track">
+        <div class="funnel-fill" style="width:0%;background:${s.c}" data-w="${w}">${fmtV(s.v)}</div>
+      </div>
+      <div class="funnel-pct">${i===0?'—':ratio}</div>
+    </div>`;
+  }).join('');
+  setTimeout(()=>document.querySelectorAll('.funnel-fill[data-w]').forEach(el=>{el.style.width=el.dataset.w+'%';}),80);
+}
+
+function renderBar(data) {
+  const top=[...data].sort((a,b)=>n(b.clicks)-n(a.clicks)).slice(0,10);
+  const labels=top.map(r=>(r.campaign_name||r.name||r.campaign||'—').slice(0,16));
+  if(chartInst){chartInst.destroy();}
+  chartInst=new Chart($('chartBar').getContext('2d'),{
+    data:{ labels, datasets:[
+      {type:'bar',label:'Cliques',data:top.map(r=>n(r.clicks)),
+        backgroundColor:'rgba(0,229,255,.22)',borderColor:'#00e5ff',borderWidth:1,borderRadius:3,yAxisID:'y'},
+      {type:'line',label:'Conversões',data:top.map(r=>n(r.conversions)),
+        borderColor:'#00e676',backgroundColor:'rgba(0,230,118,.15)',borderWidth:2,
+        tension:.4,pointRadius:4,pointBackgroundColor:'#00e676',fill:true,yAxisID:'y1'}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{labels:{color:'#5a6070',font:{family:'Space Mono',size:9}}},
+        tooltip:{backgroundColor:'#111318',borderColor:'#1e2230',borderWidth:1,
+          titleFont:{family:'Space Mono'},bodyFont:{family:'Space Mono'}}
+      },
+      scales:{
+        x:{ticks:{color:'#5a6070',font:{family:'Space Mono',size:8},maxRotation:30},grid:{color:'#1e2230'}},
+        y:{ticks:{color:'#5a6070',font:{family:'Space Mono',size:8}},grid:{color:'#1e2230'},position:'left'},
+        y1:{ticks:{color:'#00e676',font:{family:'Space Mono',size:8}},grid:{display:false},position:'right'}
+      }}
+  });
+}
+
+function renderBreakdown(data) {
+  const map={};
+  data.forEach(r=>{
+    const ch=r.traffic_source||r.source||r.channel||'Outros';
+    if(!map[ch])map[ch]={clicks:0,cv:0,cost:0,rev:0};
+    map[ch].clicks+=n(r.clicks);map[ch].cv+=n(r.conversions);
+    map[ch].cost+=n(r.cost);map[ch].rev+=n(r.revenue);
+  });
+  const colors=['#00e5ff','#7c3aed','#00e676','#ffd600','#ff9800','#ff1744'];
+  const entries=Object.entries(map).sort((a,b)=>b[1].cost-a[1].cost).slice(0,6);
+  $('bkGrid').innerHTML=entries.length?entries.map(([ch,m],i)=>`
+    <div class="bk-card">
+      <div class="bk-head"><div class="bk-dot" style="background:${colors[i]}"></div>${ch}</div>
+      <div class="bk-row"><span class="bk-key">Cliques</span><span class="bk-val">${fmtN(m.clicks)}</span></div>
+      <div class="bk-row"><span class="bk-key">Conversões</span><span class="bk-val" style="color:${colors[i]}">${fmtN(m.cv)}</span></div>
+      <div class="bk-row"><span class="bk-key">Custo</span><span class="bk-val">${fmtC(m.cost)}</span></div>
+      <div class="bk-row"><span class="bk-key">ROAS</span><span class="bk-val">${m.cost>0?(m.rev/m.cost).toFixed(2):0}x</span></div>
+      <div class="bk-row"><span class="bk-key">CR</span><span class="bk-val">${m.clicks>0?((m.cv/m.clicks)*100).toFixed(1):0}%</span></div>
+    </div>`).join(''):'<div class="bk-key" style="color:var(--muted);font-family:var(--mono);font-size:11px">Sem dados de canal</div>';
+}
+
+function renderGeo(data) {
+  const map={};
+  data.forEach(r=>{const c=r.country||r.geo||null;if(!c)return;if(!map[c])map[c]={cv:0,cost:0,rev:0};map[c].cv+=n(r.conversions);map[c].cost+=n(r.cost);map[c].rev+=n(r.revenue);});
+  const flags={US:'🇺🇸',BR:'🇧🇷',GB:'🇬🇧',DE:'🇩🇪',FR:'🇫🇷',MX:'🇲🇽',AR:'🇦🇷',IN:'🇮🇳',IT:'🇮🇹',ES:'🇪🇸',CA:'🇨🇦',AU:'🇦🇺',JP:'🇯🇵',NL:'🇳🇱',PL:'🇵🇱',PT:'🇵🇹',CO:'🇨🇴',CL:'🇨🇱',PE:'🇵🇪'};
+  const entries=Object.entries(map).sort((a,b)=>b[1].cv-a[1].cv).slice(0,12);
+  $('geoWrap').innerHTML=entries.length?entries.map(([c,m])=>`
+    <div class="geo">
+      <div class="geo-flag">${flags[c.toUpperCase()]||'🌐'}</div>
+      <div>
+        <div class="geo-name">${c}</div>
+        <div class="geo-conv">${fmtN(m.cv)} conv</div>
+        <div class="geo-roas">${m.cost>0?(m.rev/m.cost).toFixed(2):0}x ROAS</div>
+      </div>
+    </div>`).join('')
+    :'<div style="color:var(--muted);font-family:var(--mono);font-size:11px">Dados geográficos não disponíveis neste agrupamento</div>';
+}
+
+// TABLE
+const COLS=[
+  {k:'name',  h:'Campanha',   raw:r=>r.campaign_name||r.name||r.campaign||'—',     fn:v=>v},
+  {k:'status',h:'Status',     raw:r=>r.status||'—',                                fn:statusPill},
+  {k:'src',   h:'Canal',      raw:r=>r.traffic_source||r.source||r.channel||'—',   fn:v=>`<span class="ch-tag">${v}</span>`},
+  {k:'imp',   h:'Impressões', raw:r=>n(r.impressions),  fn:fmtN,              num:true},
+  {k:'cl',    h:'Cliques',    raw:r=>n(r.clicks),       fn:fmtN,              num:true},
+  {k:'ctr',   h:'CTR',        raw:r=>n(r.impressions)>0?n(r.clicks)/n(r.impressions)*100:0, fn:v=>cPct(v,'ctr'), num:true},
+  {k:'cv',    h:'Conv.',      raw:r=>n(r.conversions),  fn:fmtN,              num:true},
+  {k:'cr',    h:'CR',         raw:r=>n(r.clicks)>0?n(r.conversions)/n(r.clicks)*100:0, fn:v=>cPct(v,'cr'), num:true},
+  {k:'cost',  h:'Custo',      raw:r=>n(r.cost),         fn:v=>'$'+v.toFixed(2), num:true},
+  {k:'rev',   h:'Receita',    raw:r=>n(r.revenue),      fn:v=>'$'+v.toFixed(2), num:true},
+  {k:'pft',   h:'Lucro',      raw:r=>n(r.revenue)-n(r.cost), fn:v=>`<span class="${v>=0?'g':'r'}">$${v.toFixed(2)}</span>`, num:true},
+  {k:'roas',  h:'ROAS',       raw:r=>n(r.cost)>0?n(r.revenue)/n(r.cost):0, fn:v=>`<span class="${v>=2?'g':v>=1?'y':'r'}">${v.toFixed(2)}x</span>`, num:true},
+  {k:'roi',   h:'ROI',        raw:r=>n(r.cost)>0?(n(r.revenue)-n(r.cost))/n(r.cost)*100:0, fn:v=>cPct(v,'roi'), num:true},
+  {k:'cpa',   h:'CPA',        raw:r=>n(r.conversions)>0?n(r.cost)/n(r.conversions):0, fn:v=>v>0?'$'+v.toFixed(2):'—', num:true},
+  {k:'cpc',   h:'CPC',        raw:r=>n(r.clicks)>0?n(r.cost)/n(r.clicks):0, fn:v=>v>0?'$'+v.toFixed(2):'—', num:true},
+];
+function statusPill(v){const s=(v||'').toLowerCase();return['active','running','1','enabled'].includes(s)?`<span class="pill pill-on">● Ativo</span>`:['paused','pause','0'].includes(s)?`<span class="pill pill-pause">⏸ Pausado</span>`:`<span class="pill pill-off">${v||'—'}</span>`;}
+function cPct(v,t){const cls=t==='ctr'?(v>=2?'g':v>=.5?'y':'r'):t==='cr'?(v>=3?'g':v>=1?'y':'r'):v>=0?'g':'r';return `<span class="${cls}">${v.toFixed(2)}%</span>`;}
+
+let tblData=[];
+function renderTable(data){
+  tblData=data.map(r=>{const o={};COLS.forEach(c=>{o[c.k]=c.raw(r);});return o;});
+  $('tblTitle').textContent=`${tblData.length} campanhas`;
+  buildTable(tblData);
+}
+function buildTable(data){
+  $('thead').innerHTML=COLS.map(c=>`<th onclick="sortTbl('${c.k}')" class="${sortK===c.k?(sortD>0?'asc':'desc'):''}">${c.h}</th>`).join('');
+  if(!data.length){$('tbody').innerHTML=`<tr><td colspan="${COLS.length}" style="text-align:center;color:var(--muted);padding:28px;font-family:var(--mono);font-size:11px">Nenhum resultado</td></tr>`;return;}
+  $('tbody').innerHTML=data.map(row=>`<tr>${COLS.map(c=>`<td>${c.fn(row[c.k])}</td>`).join('')}</tr>`).join('');
+}
+function sortTbl(k){if(sortK===k)sortD*=-1;else{sortK=k;sortD=-1;}buildTable([...tblData].sort((a,b)=>typeof a[k]==='number'?(a[k]-b[k])*sortD:String(a[k]).localeCompare(String(b[k]))*sortD));}
+function filter(){const q=$('srch').value.toLowerCase();buildTable(tblData.filter(r=>String(r.name).toLowerCase().includes(q)));}
+function exportCsv(){if(!tblData.length)return;const h=COLS.map(c=>c.h).join(',');const rs=tblData.map(r=>COLS.map(c=>{const v=r[c.k];return typeof v==='string'&&v.includes(',')?`"${v}"`:v;}).join(','));const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent([h,...rs].join('\n'));a.download=`redtrack_${new Date().toISOString().slice(0,10)}.csv`;a.click();}
+
+$('apiKey').addEventListener('keydown',e=>{if(e.key==='Enter')load();});
+$('workerUrl').addEventListener('keydown',e=>{if(e.key==='Enter')load();});
+</script>
+</body>
+</html>
